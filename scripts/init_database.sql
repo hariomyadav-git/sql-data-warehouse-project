@@ -1,8 +1,17 @@
 /*
-script perpose : this script create datawarehouse and other 3 sehmas dw_bronze,dw_silver,dw_gold
-warning : this will drop schemas with this name and delete its data
+===============================================================================
+Initialize Data Warehouse Databases (MySQL)
+===============================================================================
+Purpose:
+    Drops and recreates the 'dw_bronze', 'dw_silver', and 'dw_gold' databases
+    for the warehouse layers.
+
+WARNING:
+    Drops existing 'dw_bronze', 'dw_silver', and 'dw_gold' databases and all
+    data inside them. Back up any needed data before running.
+===============================================================================
 */
-  
+
 drop database if exists DataWarehouse;
 create database DataWarehouse;
 use DataWarehouse;
