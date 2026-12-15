@@ -2,27 +2,12 @@
 ===============================================================================
 Stored Procedure: Load Silver Layer (dw_bronze -> dw_silver)
 ===============================================================================
-Script Purpose:
-    This stored procedure performs the ETL (Extract, Transform, Load) process to
-    populate the 'dw_silver' schema tables from the 'dw_bronze' schema.
-    Actions Performed:
-        - Truncates all target tables in 'dw_silver'.
-        - Cleans, standardizes, deduplicates, derives fields, and casts dates
-          on raw records from 'dw_bronze'.
-        - Inserts transformed records into 'dw_silver' inside a transaction
-          (rolling back if any SQL error occurs).
+Purpose:
+    Loads and cleans data from 'dw_bronze' into 'dw_silver' tables.
+    Tracks load time per table and total batch time, and rolls back on error.
 
-Parameters:
-    None.
-
-Usage Example:
+Run with:
     CALL dw_silver.load_silver();
-
-Notes:
-    - Ensure date columns (sls_order_dt, sls_ship_dt, sls_due_dt) in
-      dw_silver.crm_sales_details are defined as DATE before running.
-    - DDL statements like TRUNCATE in MySQL perform an implicit commit, so
-      treat this as a full batch reload and test on sample data first.
 ===============================================================================
 */
 
@@ -34,15 +19,21 @@ DELIMITER //
 
 CREATE PROCEDURE load_silver()
 BEGIN
+    DECLARE v_batch_start DATETIME;
+    DECLARE v_step_start  DATETIME;
+
+    -- If any SQL error happens, roll back and re-throw the error
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
         ROLLBACK;
         RESIGNAL;
     END;
 
+    SET v_batch_start = NOW();
     START TRANSACTION;
 
     -- 1. crm_cust_info
+    SET v_step_start = NOW();
     TRUNCATE TABLE dw_silver.crm_cust_info;
     INSERT INTO dw_silver.crm_cust_info (
         cst_id,
@@ -77,8 +68,10 @@ BEGIN
         WHERE cst_id IS NOT NULL
     ) t
     WHERE flag_last = 1;
+    SELECT 'Loaded crm_cust_info' AS step, TIMESTAMPDIFF(SECOND, v_step_start, NOW()) AS seconds_taken;
 
     -- 2. crm_prd_info
+    SET v_step_start = NOW();
     TRUNCATE TABLE dw_silver.crm_prd_info;
     INSERT INTO dw_silver.crm_prd_info (
         prd_id,
@@ -106,8 +99,10 @@ BEGIN
         CAST(prd_start_dt AS DATE) AS prd_start_dt,
         CAST(LEAD(prd_start_dt) OVER (PARTITION BY prd_key ORDER BY prd_start_dt) AS DATE) AS prd_end_dt
     FROM dw_bronze.crm_prd_info;
+    SELECT 'Loaded crm_prd_info' AS step, TIMESTAMPDIFF(SECOND, v_step_start, NOW()) AS seconds_taken;
 
-    -- 3. crm_sales_details (ensure sls_order_dt, sls_ship_dt, sls_due_dt are DATE in Silver DDL)
+    -- 3. crm_sales_details (make sure date columns in Silver DDL are DATE)
+    SET v_step_start = NOW();
     TRUNCATE TABLE dw_silver.crm_sales_details;
     INSERT INTO dw_silver.crm_sales_details (
         sls_ord_num,
@@ -148,8 +143,10 @@ BEGIN
             ELSE sls_price
         END AS sls_price
     FROM dw_bronze.crm_sales_details;
+    SELECT 'Loaded crm_sales_details' AS step, TIMESTAMPDIFF(SECOND, v_step_start, NOW()) AS seconds_taken;
 
     -- 4. erp_cust_az12
+    SET v_step_start = NOW();
     TRUNCATE TABLE dw_silver.erp_cust_az12;
     INSERT INTO dw_silver.erp_cust_az12 (
         cid,
@@ -172,8 +169,10 @@ BEGIN
             ELSE 'n/a'
         END AS gen
     FROM dw_bronze.erp_cust_az12;
+    SELECT 'Loaded erp_cust_az12' AS step, TIMESTAMPDIFF(SECOND, v_step_start, NOW()) AS seconds_taken;
 
     -- 5. erp_loc_a101
+    SET v_step_start = NOW();
     TRUNCATE TABLE dw_silver.erp_loc_a101;
     INSERT INTO dw_silver.erp_loc_a101 (
         cid,
@@ -188,8 +187,10 @@ BEGIN
             ELSE TRIM(cntry)
         END AS cntry
     FROM dw_bronze.erp_loc_a101;
+    SELECT 'Loaded erp_loc_a101' AS step, TIMESTAMPDIFF(SECOND, v_step_start, NOW()) AS seconds_taken;
 
-    -- 6. erp_px_cat_g1v2 (add once your transformation is ready)
+    -- 6. erp_px_cat_g1v2
+    SET v_step_start = NOW();
     TRUNCATE TABLE dw_silver.erp_px_cat_g1v2;
     INSERT INTO dw_silver.erp_px_cat_g1v2 (
         id,
@@ -203,8 +204,11 @@ BEGIN
         subcat,
         maintenance
     FROM dw_bronze.erp_px_cat_g1v2;
+    SELECT 'Loaded erp_px_cat_g1v2' AS step, TIMESTAMPDIFF(SECOND, v_step_start, NOW()) AS seconds_taken;
 
     COMMIT;
+
+    SELECT 'Total Silver Load' AS step, TIMESTAMPDIFF(SECOND, v_batch_start, NOW()) AS total_seconds;
 END //
 
 DELIMITER ;
