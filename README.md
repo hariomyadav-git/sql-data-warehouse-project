@@ -106,3 +106,8 @@ Consistent naming prevents confusion as the warehouse grows. Every object in thi
       WHEN ci.cst_gndr != 'n/a' THEN ci.cst_gndr
       ELSE COALESCE(ca.gen, 'n/a')
   END AS gender
+
+  ## Next Steps: Analytics & EDA
+Once `dw_gold` is built and validated, check out the companion analytics repository where I perform EDA and advanced SQL reporting on these views:
+👉 [SQL Data Analytics Project](https://github.com/hariomyadav-git/sql-data-analytics-project)
+
