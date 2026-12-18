@@ -1,3 +1,7 @@
+> **Part 2 — Analytics & EDA:** After building `dw_gold`, explore the EDA, advanced SQL queries, and reporting views in my [**SQL Data Analytics Project**](https://github.com/hariomyadav-git/sql-data-analytics-project).
+>
+> **AI Usage:** AI was used only for formatting, fixing typos, rephrasing comments, and structuring documentation.
+
 # End-to-End SQL & Python Data Warehouse (Medallion Architecture)
 
 Welcome to my Data Warehouse & Analytics project. This repository documents the complete engineering lifecycle of building a modern, production-style data warehouse from raw CSV files to business-ready analytical views using **MySQL** and **Python**.
